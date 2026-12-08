@@ -2,7 +2,7 @@
 title: Plugin Store
 author: kroryan
 author_url: https://github.com/kroryan/searcher-installer-openwebui
-version: 2.0.0
+version: 2.0.1
 license: MIT
 required_open_webui_version: 0.13.0
 description: Adds a "Plugins" entry to the Open WebUI sidebar with a full community browser. Search openwebui.com Tools and Functions, read their code, and install, update, enable or uninstall them in one click, without opening a chat.
@@ -260,6 +260,18 @@ LOADER_JS = r"""
     document.body.appendChild(overlay);
     document.addEventListener("keydown", onKey, true);
   }
+  // Open on click no matter what the host page does with the event: one capture listener on window runs
+  // before any of Open WebUI's own handlers, and the cloned row survives re-renders without losing it.
+  const hit = e => e.target && e.target.closest && e.target.closest("[" + ATTR + "]");
+  window.addEventListener("click", e => {
+    if (!hit(e) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); e.stopImmediatePropagation(); openStore();
+  }, true);
+  window.addEventListener("keydown", e => {
+    if ((e.key === "Enter" || e.key === " ") && hit(e)) { e.preventDefault(); e.stopImmediatePropagation(); openStore(); }
+  }, true);
+  // Fallback: if anything still lets the link navigate to #plugins, open the store then.
+  window.addEventListener("hashchange", () => { if (location.hash === "#plugins" && allowed) openStore(); });
   window.addEventListener("message", e => {
     if (e.origin !== location.origin) return;
     if (e.data && e.data.type === "plugin-store:close") closeStore();
